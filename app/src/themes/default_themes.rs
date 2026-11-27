@@ -218,6 +218,27 @@ const ADEBERRY_BRIGHT_COLORS: AnsiColors = AnsiColors::new(
     AnsiColor::from_u32(0xFFFFFFFF),
 );
 
+const GRAFITO_NORMAL_COLORS: AnsiColors = AnsiColors::new(
+    AnsiColor::from_u32(0x2A2B2FFF),
+    AnsiColor::from_u32(0xE0384FFF),
+    AnsiColor::from_u32(0x8FBF7AFF),
+    AnsiColor::from_u32(0xD9B86CFF),
+    AnsiColor::from_u32(0x7FA3C8FF),
+    AnsiColor::from_u32(0xC97BA0FF),
+    AnsiColor::from_u32(0x8CC4C4FF),
+    AnsiColor::from_u32(0xC9CCD1FF),
+);
+const GRAFITO_BRIGHT_COLORS: AnsiColors = AnsiColors::new(
+    AnsiColor::from_u32(0x5C5F66FF),
+    AnsiColor::from_u32(0xFF5C70FF),
+    AnsiColor::from_u32(0xADD99AFF),
+    AnsiColor::from_u32(0xF0D08AFF),
+    AnsiColor::from_u32(0xA3C2E3FF),
+    AnsiColor::from_u32(0xE39BBEFF),
+    AnsiColor::from_u32(0xADDEDEFF),
+    AnsiColor::from_u32(0xF2F3F5FF),
+);
+
 pub(super) fn light_mode_colors() -> TerminalColors {
     TerminalColors::new(LIGHT_MODE_NORMAL_COLORS, LIGHT_MODE_BRIGHT_COLORS)
 }
@@ -282,6 +303,23 @@ pub fn light_theme() -> WarpTheme {
         light_mode_colors(),
         None,
         Some("Light".to_string()),
+    )
+}
+
+/// Graphite background with crimson accents and silver text and cursor.
+pub(super) fn grafito() -> WarpTheme {
+    WarpTheme::new(
+        Fill::VerticalGradient(VerticalGradient::new(
+            ColorU::from_u32(0x232428FF),
+            ColorU::from_u32(0x161719FF),
+        )),
+        ColorU::from_u32(0xD8DADFFF),
+        Fill::Solid(ColorU::from_u32(0xDC1E3CFF)),
+        Some(Fill::Solid(ColorU::from_u32(0xC0C4CCFF))),
+        Some(Details::Darker),
+        TerminalColors::new(GRAFITO_NORMAL_COLORS, GRAFITO_BRIGHT_COLORS),
+        None,
+        Some("Grafito".to_string()),
     )
 }
 
