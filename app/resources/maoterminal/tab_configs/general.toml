@@ -1,0 +1,13 @@
+# maoTerminal: sesión General de PowerShell.
+# Lo crea maoTerminal la primera vez; puedes editarlo y no se sobrescribe.
+
+name = "⌂ General"
+title = "General"
+color = "white"
+
+[[panes]]
+id = "main"
+type = "terminal"
+directory = "~"
+commands = []
+is_focused = true

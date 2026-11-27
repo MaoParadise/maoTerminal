@@ -1,5 +1,8 @@
 pub mod util;
 
+#[cfg(not(target_family = "wasm"))]
+mod bundled_configs;
+
 #[cfg_attr(not(target_family = "wasm"), path = "native.rs")]
 #[cfg_attr(target_family = "wasm", path = "wasm.rs")]
 mod imp;

@@ -29,6 +29,8 @@ use crate::workflows::workflow::Workflow;
 
 impl super::WarpConfig {
     pub fn new(ctx: &mut ModelContext<Self>) -> Self {
+        super::bundled_configs::install_bundled_configs();
+
         // Load launch configs, and workflows from disk asynchronously on a background
         // thread.
         //

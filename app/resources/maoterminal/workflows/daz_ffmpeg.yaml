@@ -1,0 +1,36 @@
+# maoTerminal: scripts de render. Se ejecutan sobre la carpeta actual.
+# Lo crea maoTerminal la primera vez; puedes editarlo y no se sobrescribe.
+---
+name: "maoTerminal · Comprimir WebM (VP9, 2 pasadas)"
+command: '& "F:\TERMINAL\scripts\comprimir_webm.bat"'
+description: "Comprime los .webm de la carpeta actual en comprimidos\\ (CRF 35; recomprime con CRF 45 los que pasan de 10 MB)."
+tags: ["maoterminal", "ffmpeg", "daz"]
+author: maoTerminal
+shells: []
+---
+name: "maoTerminal · Postprocesar imágenes (Preferred)"
+command: '& "F:\TERMINAL\scripts\postProccessImag.bat"'
+description: "Tone mapping con ImageMagick de los PNG/WEBP de la carpeta actual hacia retocados\\."
+tags: ["maoterminal", "imagemagick", "daz"]
+author: maoTerminal
+shells: []
+---
+name: "maoTerminal · Postprocesar imágenes (Balanced)"
+command: '& "F:\TERMINAL\scripts\postProccessImag_balanced.bat"'
+description: "Variante más suave del tone mapping, hacia retocados_balanced\\."
+tags: ["maoterminal", "imagemagick", "daz"]
+author: maoTerminal
+shells: []
+---
+name: "maoTerminal · Cambiar velocidad de audio o video"
+command: '& "F:\TERMINAL\scripts\Cambiar_velocidad.bat" "{{archivo}}" {{velocidad}}'
+description: "Crea una copia del archivo con otra velocidad (0.25, 0.5, 0.75, 1.25, 1.5 o 2)."
+tags: ["maoterminal", "ffmpeg", "daz"]
+arguments:
+  - name: archivo
+    description: Ruta del audio o video
+  - name: velocidad
+    description: 0.25, 0.5, 0.75, 1.25, 1.5 o 2
+    default_value: "1.5"
+author: maoTerminal
+shells: []

@@ -1,0 +1,14 @@
+# maoTerminal: acceso DAZ / FFmpeg.
+# Los scripts de F:\TERMINAL\scripts están en la paleta de workflows (buscar "maoTerminal").
+# Lo crea maoTerminal la primera vez; puedes editarlo y no se sobrescribe.
+
+name = "🎬 DAZ / FFmpeg"
+title = "DAZ · Renders"
+color = "yellow"
+
+[[panes]]
+id = "renders"
+type = "terminal"
+directory = 'F:\RENDERORIGINALES'
+commands = []
+is_focused = true

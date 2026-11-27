@@ -1,0 +1,35 @@
+# maoTerminal: acceso Java / Spring.
+# Lo crea maoTerminal la primera vez; puedes editarlo y no se sobrescribe.
+
+name = "☕ Java / Spring"
+title = "Java · Proyecto"
+color = "red"
+
+[[panes]]
+id = "root"
+split = "horizontal"
+children = ["maven", "right"]
+
+[[panes]]
+id = "maven"
+type = "terminal"
+directory = 'F:\PROYECTOS\mi-proyecto-java'
+commands = ["mvn -v"]
+is_focused = true
+
+[[panes]]
+id = "right"
+split = "vertical"
+children = ["git", "libre"]
+
+[[panes]]
+id = "git"
+type = "terminal"
+directory = 'F:\PROYECTOS\mi-proyecto-java'
+commands = ["git status -sb", "git log --oneline -5"]
+
+[[panes]]
+id = "libre"
+type = "terminal"
+directory = 'F:\PROYECTOS\mi-proyecto-java'
+commands = []
