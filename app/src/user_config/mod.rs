@@ -214,6 +214,11 @@ pub fn launch_configs_dir() -> PathBuf {
     base_dir().join("launch_configurations")
 }
 
+/// Returns the path to maoTerminal's action bar config file.
+pub fn action_bar_config_path() -> PathBuf {
+    base_dir().join("maoterminal_acciones.toml")
+}
+
 /// Returns the path to the directory containing the user's tab configs.
 pub fn tab_configs_dir() -> PathBuf {
     base_dir().join("tab_configs")

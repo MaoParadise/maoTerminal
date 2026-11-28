@@ -21,6 +21,7 @@ mod tab_grouping;
 #[cfg(test)]
 #[path = "view_tests.rs"]
 pub(crate) mod tests;
+mod ascii_logo;
 mod vertical_tabs;
 #[cfg(target_family = "wasm")]
 mod wasm_view;

@@ -296,6 +296,7 @@ use crate::ai::predict::prompt_suggestions::{
 };
 use crate::ai_assistant::{ASK_AI_ASSISTANT_TEXT, AskAIType};
 use crate::antivirus::AntivirusInfo;
+use crate::action_bar::{self, ActionMode};
 use crate::appearance::{Appearance, AppearanceEvent};
 use crate::auth::auth_manager::AuthManager;
 use crate::auth::auth_state::AuthState;
@@ -2381,6 +2382,7 @@ struct TerminalViewMouseStates {
     #[cfg_attr(not(feature = "local_fs"), allow(dead_code))]
     show_in_file_explorer_tooltip: MouseStateHandle,
     jump_to_bottom_of_block_button: MouseStateHandle,
+    action_bar_buttons: action_bar::ActionBarMouseStates,
 
     parent_conversation_header_link: MouseStateHandle,
     /// Persistent horizontal scroll state for the orchestration breadcrumb
@@ -25026,13 +25028,25 @@ impl TerminalView {
         .finish()
     }
 
-    fn render_input(&self) -> Box<dyn Element> {
+    fn render_input(&self, app: &AppContext) -> Box<dyn Element> {
         let input = ChildView::new(&self.input).finish();
-        Hoverable::new(self.input_hoverable_handle.clone(), |_| input)
+        let input = Hoverable::new(self.input_hoverable_handle.clone(), |_| input)
             // We rely on the hover-out delay for the "Request edit access"
             // button UX for shared sessions.
             .with_hover_out_delay(Duration::from_millis(500))
-            .finish()
+            .finish();
+        match action_bar::render_action_bar(
+            self.pwd().as_deref(),
+            &self.mouse_states.action_bar_buttons,
+            Appearance::as_ref(app),
+        ) {
+            Some(bar) => Flex::column()
+                .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
+                .with_child(bar)
+                .with_child(input)
+                .finish(),
+            None => input,
+        }
     }
 
     fn render_inline_banners(
@@ -25704,7 +25718,7 @@ impl TerminalView {
         app: &AppContext,
     ) -> Stack {
         let input_element = if self.is_input_box_visible(model, app) {
-            self.render_input()
+            self.render_input(app)
         } else {
             // If the active block is running, the input element is empty.
             SavePosition::new(
@@ -27586,6 +27600,10 @@ impl TypedActionView for TerminalView {
                 "Scrolled to bottom of bottommost visible block".to_string(),
                 WarpA11yRole::TextRole,
             )),
+            ActionBarCommand { command, .. } => Custom(AccessibilityContent::new_without_help(
+                format!("Action bar: {command}"),
+                WarpA11yRole::TextRole,
+            )),
             CopyOutputs => {
                 let mut outputs = vec![];
                 self.with_non_hidden_selected_blocks(
@@ -27864,6 +27882,17 @@ impl TypedActionView for TerminalView {
             ScrollToTopOfSelectedBlocks => self.scroll_to_top_of_topmost_selected_block(ctx),
             ScrollToBottomOfOverhangingBlock(overhanging_block) => {
                 self.scroll_to_bottom_of_overhanging_block(overhanging_block, ctx)
+            }
+            ActionBarCommand { command, mode } => {
+                self.input.update(ctx, |input, ctx| {
+                    input.replace_buffer_content(command, ctx);
+                    match mode {
+                        ActionMode::Run => input.input_enter(ctx),
+                        ActionMode::Insert => {}
+                    }
+                    ctx.notify();
+                });
+                ctx.focus(&self.input);
             }
             ScrollToBottomOfSelectedBlocks => {
                 self.scroll_to_bottom_of_bottommost_selected_block(ctx)
@@ -29078,7 +29107,7 @@ impl View for TerminalView {
             }
             (input_mode, _, _) => {
                 if self.input.as_ref(app).is_cloud_mode_input_v2_composing(app) {
-                    column.add_child(Expanded::new(1., self.render_input()).finish());
+                    column.add_child(Expanded::new(1., self.render_input(app)).finish());
 
                     Stack::new()
                         .with_constrain_absolute_children()
@@ -29121,7 +29150,7 @@ impl View for TerminalView {
 
                     let input_box_visible = self.is_input_box_visible(&model, app);
                     if input_box_visible {
-                        column.add_child(self.render_input());
+                        column.add_child(self.render_input(app));
                     } else if self.should_render_legacy_ambient_agent_loading_footer(&model, app) {
                         column.add_child(ambient_agent::render_loading_footer(appearance));
                     } else if self.show_remote_server_loading_footer(&model, app) {

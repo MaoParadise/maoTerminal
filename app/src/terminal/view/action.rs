@@ -23,6 +23,7 @@ use super::{
     NotificationsDiscoveryBannerAction, NotificationsErrorBannerAction, RichContentLink,
     TerminalEditor,
 };
+use crate::action_bar::ActionMode;
 use crate::ai::agent::AIAgentExchangeId;
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::blocklist::agent_view::AgentViewEntryOrigin;
@@ -176,6 +177,11 @@ pub enum TerminalAction {
     ScrollToBottomOfSelectedBlocks,
     ScrollToTopOfSelectedBlocks,
     ScrollToBottomOfOverhangingBlock(OverhangingBlock),
+    /// A click on a maoTerminal action bar button, applied to this pane's input.
+    ActionBarCommand {
+        command: String,
+        mode: ActionMode,
+    },
     SelectNextBlock,
     Up,
     OpenBlockListContextMenu,
@@ -491,6 +497,7 @@ impl fmt::Debug for TerminalAction {
             ScrollToBottomOfOverhangingBlock(overhanging_block) => {
                 write!(f, "ScrollToBottomOfOverhangingBlock {overhanging_block:?}")
             }
+            ActionBarCommand { mode, .. } => write!(f, "ActionBarCommand {{ mode: {mode:?} }}"),
             BlockTextSelect(action) => write!(f, "BlockTextSelect({action:?})"),
             BlockSelect { action, .. } => write!(f, "BlockSelect({action:?})"),
             BlockHover(action) => write!(f, "BlockHover({action:?})"),

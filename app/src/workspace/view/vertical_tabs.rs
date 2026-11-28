@@ -36,6 +36,7 @@ use warpui::ui_components::text_input::TextInput;
 use warpui::{AppContext, EntityId, SingletonEntity, ViewHandle, WindowId};
 
 use super::{render_group_member_icon_collage, select_unique_pane_kinds};
+use crate::action_bar::icon_for_directory;
 use crate::ai::agent::conversation::{ConversationStatus, StatusColorStyle};
 use crate::ai::agent_management::AgentNotificationsModel;
 use crate::ai::cloud_environments::CloudAmbientAgentEnvironment;
@@ -272,6 +273,9 @@ enum TerminalPrimaryLineFont {
     Ui,
     Monospace,
 }
+
+/// Font size of a directory emoji icon relative to the row icon circle.
+const DIRECTORY_ICON_FONT_RATIO: f32 = 0.55;
 
 fn render_pane_icon_with_status(
     variant: IconWithStatusVariant,
@@ -1697,7 +1701,8 @@ fn render_vertical_tabs_panel(
             &workspace.vertical_tabs_search_input,
             app,
         ))
-        .with_child(Shrinkable::new(1., scrollable_groups).finish())
+        .with_child(Expanded::new(1., scrollable_groups).finish())
+        .with_child(super::ascii_logo::render_ascii_logo(appearance))
         .finish();
 
     // Catch-all drop target so a pane dragged into any gap not covered by a
@@ -3352,13 +3357,24 @@ fn resolve_icon_with_status_variant(
             let terminal_view = terminal_view.as_ref(app);
             match terminal_view_agent_icon_variant(terminal_view, app) {
                 Some(variant) => variant,
-                _ => {
+                None => match icon_for_directory(terminal_view.pwd().as_deref()) {
+                    Some(icon) => IconWithStatusVariant::NeutralElement {
+                        icon_element: Align::new(
+                            Text::new_inline(
+                                icon,
+                                appearance.ui_font_family(),
+                                VERTICAL_TABS_ICON_SIZE * DIRECTORY_ICON_FONT_RATIO,
+                            )
+                            .finish(),
+                        )
+                        .finish(),
+                    },
                     // Plain terminal: use foreground color per design spec
-                    IconWithStatusVariant::Neutral {
+                    None => IconWithStatusVariant::Neutral {
                         icon: WarpIcon::Terminal,
                         icon_color: main_text,
-                    }
-                }
+                    },
+                },
             }
         }
         TypedPane::Code(_) => match icon_from_file_path(title, appearance) {

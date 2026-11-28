@@ -39,7 +39,7 @@ define_settings_group!(WindowSettings, settings: [
     },
     background_opacity: BackgroundOpacity {
         type: u8,
-        default: 100,
+        default: 85,
         supported_platforms: SupportedPlatforms::DESKTOP,
         sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
         surface: settings::SettingSurfaces::GUI,

@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use super::{tab_configs_dir, workflows_dir};
+use super::{base_dir, tab_configs_dir, workflows_dir};
 
 struct BundledFile {
     file_name: &'static str,
@@ -30,11 +30,17 @@ const WORKFLOWS: &[BundledFile] = &[BundledFile {
     contents: include_str!("../../resources/maoterminal/workflows/daz_ffmpeg.yaml"),
 }];
 
+const DATA_DIR_FILES: &[BundledFile] = &[BundledFile {
+    file_name: "maoterminal_acciones.toml",
+    contents: include_str!("../../resources/maoterminal/acciones.toml"),
+}];
+
 /// Writes every bundled file that is missing from the user's config directories. Existing files
 /// are left untouched so user edits survive; a deleted file is recreated on the next launch.
 pub(super) fn install_bundled_configs() {
     install_missing(&tab_configs_dir(), TAB_CONFIGS);
     install_missing(&workflows_dir(), WORKFLOWS);
+    install_missing(&base_dir(), DATA_DIR_FILES);
 }
 
 fn install_missing(dir: &Path, files: &[BundledFile]) {
