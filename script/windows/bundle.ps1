@@ -33,7 +33,11 @@ Param (
     #   'signtool.exe sign /fd SHA256 ... $f'
     # When empty, the installer is built without signing.
     [Alias('sign-tool-cmd')]
-    [String]$SIGN_TOOL_CMD = ''
+    [String]$SIGN_TOOL_CMD = '',
+
+    # maoTerminal: Inno Setup script to use instead of windows-installer.iss.
+    [Alias('installer-script')]
+    [String]$INSTALLER_SCRIPT_OVERRIDE = ''
 )
 
 if ($RELEASE_TAG) {
@@ -229,6 +233,9 @@ $INSTALLER_SCRIPT = if ($IS_TUI) {
     "$WINDOWS_INSTALLER_DIR\tui-installer.iss"
 } else {
     "$WINDOWS_INSTALLER_DIR\windows-installer.iss"
+}
+if ($INSTALLER_SCRIPT_OVERRIDE) {
+    $INSTALLER_SCRIPT = $INSTALLER_SCRIPT_OVERRIDE
 }
 
 # The CARGO_FULL_PROFILE environment variable is read by the `cargo` build
