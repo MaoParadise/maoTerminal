@@ -20,5 +20,9 @@ fn parses_truecolor_runs_and_resets() {
 fn bundled_logo_parses() {
     assert_eq!(LOGO_LINES.len(), 38);
     assert!(LOGO_LINES.iter().all(|line| !line.text.contains('\u{1b}')));
-    assert!(LOGO_LINES.iter().all(|line| line.text.chars().count() <= 70));
+    assert!(
+        LOGO_LINES
+            .iter()
+            .all(|line| line.text.chars().count() <= 70)
+    );
 }

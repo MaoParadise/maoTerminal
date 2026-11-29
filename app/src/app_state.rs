@@ -18,6 +18,7 @@ use crate::server::ids::{ServerId, SyncId};
 use crate::settings_view::SettingsSection;
 use crate::settings_view::environments_page::EnvironmentsPage;
 use crate::tab::SelectedTabColor;
+use crate::tab_icons::TabIcon;
 use crate::terminal::ShellLaunchData;
 use crate::themes::theme::AnsiColorIdentifier;
 use crate::workspace::WorkspaceRegistry;
@@ -84,6 +85,8 @@ pub struct TabSnapshot {
     pub group_id: Option<TabGroupId>,
     /// True when this tab is pinned to the front of the tab list.
     pub pinned: bool,
+    /// maoTerminal: icon chosen for this tab from its context menu.
+    pub custom_icon: Option<TabIcon>,
 }
 
 impl TabSnapshot {

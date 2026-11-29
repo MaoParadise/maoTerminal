@@ -359,6 +359,8 @@ pub struct Tab {
     pub color: Option<String>,
     pub tab_group_id: Option<i32>,
     pub pinned: bool,
+    /// maoTerminal: icon chosen for the tab (`emoji:…` or `file:…`).
+    pub icon: Option<String>,
 }
 
 #[derive(Insertable)]
@@ -369,6 +371,8 @@ pub struct NewTab {
     pub color: Option<String>,
     pub tab_group_id: Option<i32>,
     pub pinned: bool,
+    /// maoTerminal: icon chosen for the tab (`emoji:…` or `file:…`).
+    pub icon: Option<String>,
 }
 
 /// Persisted form of a tab group. `name` is optional — untitled groups omit

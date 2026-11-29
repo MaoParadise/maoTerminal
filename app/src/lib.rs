@@ -95,6 +95,7 @@ mod undo_close;
 mod uri;
 mod user_config;
 mod action_bar;
+mod tab_icons;
 pub mod util;
 mod view_components;
 mod vim_registers;

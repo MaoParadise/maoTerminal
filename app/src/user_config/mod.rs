@@ -219,6 +219,11 @@ pub fn action_bar_config_path() -> PathBuf {
     base_dir().join("maoterminal_acciones.toml")
 }
 
+/// maoTerminal: directory with the user's custom tab icons (32×32 PNGs).
+pub fn tab_icons_dir() -> PathBuf {
+    base_dir().join("maoterminal_iconos")
+}
+
 /// Returns the path to the directory containing the user's tab configs.
 pub fn tab_configs_dir() -> PathBuf {
     base_dir().join("tab_configs")

@@ -188,6 +188,7 @@ image = { version = "0.25.9", default-features = false, features = [
   "png",
   "gif",
   "webp",
+  "ico",
 ] }
 instant = { version = "0.1.12", features = ["wasm-bindgen"] }
 iso8601-duration = { version = "0.2.0", features = ["chrono", "serde"] }

@@ -60,6 +60,7 @@ use crate::tab::{
     SelectedTabColor, TAB_INDICATOR_SYNCED_COLOR, TabData, reveals_tab_shortcut_hints,
     tab_activate_binding_name, tab_position_id,
 };
+use crate::tab_icons::{TabIcon, render_tab_icon};
 use crate::terminal::cli_agent_sessions::CLIAgentSessionsModel;
 use crate::terminal::session_settings::SessionSettings;
 use crate::terminal::view::TerminalViewState;
@@ -276,6 +277,8 @@ enum TerminalPrimaryLineFont {
 
 /// Font size of a directory emoji icon relative to the row icon circle.
 const DIRECTORY_ICON_FONT_RATIO: f32 = 0.55;
+/// maoTerminal: drawn size of a custom (32×32 px) tab icon.
+const CUSTOM_TAB_ICON_IMAGE_SIZE: f32 = 16.;
 
 fn render_pane_icon_with_status(
     variant: IconWithStatusVariant,
@@ -414,6 +417,7 @@ fn render_pane_row_element(
         is_pane_being_renamed,
         pane_rename_editor: _,
         is_pinned,
+        tab_icon: _,
         container_is_hovered,
         shortcut_hint_binding_name: _,
     } = props;
@@ -858,6 +862,8 @@ struct PaneProps<'a> {
     pane_rename_editor: Option<ViewHandle<EditorView>>,
     /// Whether the tab this pane belongs to is pinned.
     is_pinned: bool,
+    /// maoTerminal: icon chosen for the tab this pane belongs to.
+    tab_icon: Option<TabIcon>,
     /// True when the tab container containing this pane is hovered.
     /// The pin icon is hidden when a tab is hovered.
     container_is_hovered: bool,
@@ -1254,6 +1260,7 @@ impl VerticalTabsPanelState {
                                 false,
                                 None,
                                 tab.pinned,
+                                tab.custom_icon.clone(),
                                 false,
                                 None,
                                 app,
@@ -1863,6 +1870,7 @@ fn render_groups(
                                     false,
                                     None,
                                     tab.pinned,
+                                    tab.custom_icon.clone(),
                                     false,
                                     None,
                                     app,
@@ -1895,6 +1903,7 @@ fn render_groups(
                                 false,
                                 None,
                                 tab.pinned,
+                                tab.custom_icon.clone(),
                                 false,
                                 None,
                                 app,
@@ -2270,6 +2279,7 @@ fn render_tab_group_internal(
                     false,
                     None,
                     tab.pinned,
+                    tab.custom_icon.clone(),
                     group_state.is_hovered(),
                     tab_activate_binding_name(tab_index, workspace.tabs.len()),
                     app,
@@ -2330,6 +2340,7 @@ fn render_tab_group_internal(
                     is_pane_being_renamed,
                     is_pane_being_renamed.then_some(workspace.pane_rename_editor.clone()),
                     tab.pinned,
+                    tab.custom_icon.clone(),
                     group_state.is_hovered(),
                     tab_activate_binding_name(tab_index, workspace.tabs.len()),
                     app,
@@ -3340,6 +3351,7 @@ fn render_passive_terminal_diff_stats_badge(
 fn resolve_icon_with_status_variant(
     typed: &TypedPane<'_>,
     title: &str,
+    tab_icon: Option<&TabIcon>,
     appearance: &Appearance,
     app: &AppContext,
 ) -> IconWithStatusVariant {
@@ -3355,25 +3367,37 @@ fn resolve_icon_with_status_variant(
         TypedPane::Terminal(terminal_pane) => {
             let terminal_view = terminal_pane.terminal_view(app);
             let terminal_view = terminal_view.as_ref(app);
-            match terminal_view_agent_icon_variant(terminal_view, app) {
-                Some(variant) => variant,
-                None => match icon_for_directory(terminal_view.pwd().as_deref()) {
-                    Some(icon) => IconWithStatusVariant::NeutralElement {
-                        icon_element: Align::new(
-                            Text::new_inline(
-                                icon,
-                                appearance.ui_font_family(),
-                                VERTICAL_TABS_ICON_SIZE * DIRECTORY_ICON_FONT_RATIO,
-                            )
-                            .finish(),
+            // maoTerminal: agent status first, then the icon chosen for the tab, then the
+            // per-directory icon from `acciones.toml`, then the plain terminal icon.
+            if let Some(variant) = terminal_view_agent_icon_variant(terminal_view, app) {
+                return variant;
+            }
+            if let Some(icon_element) = tab_icon.and_then(|icon| {
+                render_tab_icon(
+                    icon,
+                    VERTICAL_TABS_ICON_SIZE * DIRECTORY_ICON_FONT_RATIO,
+                    CUSTOM_TAB_ICON_IMAGE_SIZE,
+                    appearance,
+                )
+            }) {
+                return IconWithStatusVariant::NeutralElement { icon_element };
+            }
+            match icon_for_directory(terminal_view.pwd().as_deref()) {
+                Some(icon) => IconWithStatusVariant::NeutralElement {
+                    icon_element: Align::new(
+                        Text::new_inline(
+                            icon,
+                            appearance.ui_font_family(),
+                            VERTICAL_TABS_ICON_SIZE * DIRECTORY_ICON_FONT_RATIO,
                         )
                         .finish(),
-                    },
-                    // Plain terminal: use foreground color per design spec
-                    None => IconWithStatusVariant::Neutral {
-                        icon: WarpIcon::Terminal,
-                        icon_color: main_text,
-                    },
+                    )
+                    .finish(),
+                },
+                // Plain terminal: use foreground color per design spec
+                None => IconWithStatusVariant::Neutral {
+                    icon: WarpIcon::Terminal,
+                    icon_color: main_text,
                 },
             }
         }
@@ -3549,7 +3573,13 @@ fn render_pane_row(props: PaneProps<'_>, app: &AppContext) -> Box<dyn Element> {
     let font_family = appearance.ui_font_family();
 
     let icon = render_pane_icon_with_status(
-        resolve_icon_with_status_variant(&props.typed, &props.title, appearance, app),
+        resolve_icon_with_status_variant(
+            &props.typed,
+            &props.title,
+            props.tab_icon.as_ref(),
+            appearance,
+            app,
+        ),
         theme,
     );
 
@@ -3951,6 +3981,7 @@ impl<'a> PaneProps<'a> {
         is_pane_being_renamed: bool,
         pane_rename_editor: Option<ViewHandle<EditorView>>,
         is_pinned: bool,
+        tab_icon: Option<TabIcon>,
         container_is_hovered: bool,
         shortcut_hint_binding_name: Option<&'static str>,
         app: &AppContext,
@@ -4006,6 +4037,7 @@ impl<'a> PaneProps<'a> {
             is_pane_being_renamed,
             pane_rename_editor,
             is_pinned,
+            tab_icon,
             container_is_hovered,
             shortcut_hint_binding_name,
         })
@@ -4879,7 +4911,13 @@ fn render_summary_tab_item(
         .map(|icons| render_summary_pane_kind_icons(icons, VERTICAL_TABS_ICON_SIZE, appearance))
         .unwrap_or_else(|| {
             render_pane_icon_with_status(
-                resolve_icon_with_status_variant(&props.typed, &props.title, appearance, app),
+                resolve_icon_with_status_variant(
+                    &props.typed,
+                    &props.title,
+                    props.tab_icon.as_ref(),
+                    appearance,
+                    app,
+                ),
                 theme,
             )
         });
@@ -6941,6 +6979,7 @@ fn detail_pane_props<'a>(
         false,
         None,
         false,
+        None,
         false,
         None,
         app,
@@ -7399,7 +7438,13 @@ fn render_compact_pane_row(props: PaneProps<'_>, app: &AppContext) -> Box<dyn El
     let has_indicator = props.typed.badge(app).is_some() || has_unread_activity(&props.typed, app);
 
     let icon = render_pane_icon_with_status(
-        resolve_icon_with_status_variant(&props.typed, &props.title, appearance, app),
+        resolve_icon_with_status_variant(
+            &props.typed,
+            &props.title,
+            props.tab_icon.as_ref(),
+            appearance,
+            app,
+        ),
         theme,
     );
 

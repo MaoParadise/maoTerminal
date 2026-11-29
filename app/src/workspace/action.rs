@@ -40,6 +40,7 @@ use crate::server::telemetry::{
 use crate::settings_view::{SettingsAction as SettingsTabAction, SettingsSection};
 use crate::tab::{NewSessionMenuItem, SelectedTabColor};
 use crate::tab_configs::TabConfig;
+use crate::tab_icons::TabIcon;
 use crate::terminal::available_shells::AvailableShell;
 use crate::terminal::view::inline_banner::ZeroStatePromptSuggestionType;
 use crate::themes::theme::AnsiColorIdentifier;
@@ -324,6 +325,22 @@ pub enum WorkspaceAction {
     ToggleTabColor {
         color: AnsiColorIdentifier,
         tab_index: usize,
+    },
+    /// maoTerminal: sets the tab's icon, or clears it with `None` so the per-directory icon
+    /// applies again.
+    SetTabIcon {
+        tab_index: usize,
+        icon: Option<TabIcon>,
+    },
+    /// maoTerminal: picks a 32×32 PNG or ICO file, adds it to the icon library and applies it to
+    /// the tab.
+    AddCustomTabIcon {
+        tab_index: usize,
+    },
+    /// maoTerminal: imports the file chosen in the picker opened by `AddCustomTabIcon`.
+    ImportCustomTabIcon {
+        tab_index: usize,
+        path: PathBuf,
     },
     ToggleTabGroupColor {
         color: AnsiColorIdentifier,
@@ -983,6 +1000,9 @@ impl WorkspaceAction {
             | PinActiveTabGroup
             | UnpinActiveTabGroup
             | ToggleTabColor { .. }
+            | SetTabIcon { .. }
+            | AddCustomTabIcon { .. }
+            | ImportCustomTabIcon { .. }
             | ToggleTabGroupColor { .. }
             | AddDefaultTab
             | AddTerminalTab { .. }

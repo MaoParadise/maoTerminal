@@ -104,6 +104,7 @@ use crate::server::telemetry::TelemetryEvent;
 use crate::settings_view::SettingsSection;
 use crate::suggestions::ignored_suggestions_model::SuggestionType;
 use crate::tab::SelectedTabColor;
+use crate::tab_icons::TabIcon;
 use crate::terminal::ShellLaunchData;
 use crate::terminal::history::PersistedCommand;
 use crate::themes::theme::AnsiColorIdentifier;
@@ -1056,6 +1057,7 @@ fn save_app_state(conn: &mut SqliteConnection, app_state: &AppState) -> Result<(
                         .group_id
                         .and_then(|group_id| tab_group_row_ids.get(&group_id).copied()),
                     pinned: tab.pinned,
+                    icon: tab.custom_icon.as_ref().map(TabIcon::to_persisted),
                 })
                 .collect();
 
@@ -2610,6 +2612,7 @@ fn read_sqlite_data(
                                 right_panel,
                                 group_id,
                                 pinned: tab.pinned,
+                                custom_icon: tab.icon.as_deref().and_then(TabIcon::from_persisted),
                             })
                         })
                         .collect();

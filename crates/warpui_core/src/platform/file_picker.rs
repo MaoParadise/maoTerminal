@@ -23,6 +23,8 @@ pub enum FileType {
     Image,
     Yaml,
     Markdown,
+    /// maoTerminal: custom tab icons.
+    Icon,
 }
 
 impl FileType {
@@ -32,6 +34,7 @@ impl FileType {
             FileType::Image => &["png", "jpg", "jpeg"],
             FileType::Yaml => &["yaml", "yml"],
             FileType::Markdown => &["md", "markdown"],
+            FileType::Icon => &["png", "ico"],
         }
     }
 
@@ -41,6 +44,7 @@ impl FileType {
             FileType::Image => "Image",
             FileType::Yaml => "Yaml",
             FileType::Markdown => "Markdown",
+            FileType::Icon => "Icon",
         }
     }
 }

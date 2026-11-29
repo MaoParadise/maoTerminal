@@ -21,6 +21,7 @@ use warpui::elements::{
 };
 use warpui::fonts::Weight;
 use warpui::keymap::Keystroke;
+use warpui::platform::Cursor;
 use warpui::platform::keyboard::KeyCode;
 use warpui::text_layout::ClipConfig;
 use warpui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
@@ -39,6 +40,7 @@ use crate::launch_configs::launch_config::LaunchConfig;
 use crate::menu::{MenuAction, MenuItem, MenuItemFields};
 use crate::pane_group::{PaneGroup, PaneId};
 use crate::shell_indicator::ShellIndicatorType;
+use crate::tab_icons::{TAB_ICON_EMOJIS, TabIcon, list_custom_icons, render_tab_icon};
 use crate::terminal::shared_session::SharedSessionStatus;
 use crate::terminal::shared_session::manager::Manager;
 use crate::terminal::shared_session::render_util::shared_session_indicator_color;
@@ -47,6 +49,7 @@ use crate::themes::theme::{AnsiColorIdentifier, Fill as ThemeFill, VerticalGradi
 use crate::ui_components::buttons::icon_button;
 use crate::ui_components::color_dot::{TAB_COLOR_OPTIONS, render_color_dot};
 use crate::ui_components::icons::{ICON_DIMENSIONS, Icon};
+use crate::user_config::tab_icons_dir;
 use crate::util::bindings::{keybinding_name_to_display_string, keybinding_name_to_keystroke};
 use crate::util::color::{Opacity, coloru_with_opacity};
 use crate::util::truncation::truncate_from_end;
@@ -370,6 +373,9 @@ pub struct TabData {
     pub in_multi_selection: bool,
     /// True when this tab is pinned to the front of the tab list.
     pub pinned: bool,
+    /// maoTerminal: icon chosen from the tab context menu. Takes priority over the per-directory
+    /// icon from `acciones.toml`.
+    pub custom_icon: Option<TabIcon>,
 }
 
 const TAB_COLOR_ICON_PATH: &str = "bundled/svg/ellipse.svg";
@@ -390,6 +396,7 @@ impl TabData {
             group_id: None,
             in_multi_selection: false,
             pinned: false,
+            custom_icon: None,
         }
     }
 
@@ -462,6 +469,7 @@ impl TabData {
             self.close_tab_menu_items(index, tabs_len, ctx),
             Self::save_config_menu_items(index),
             self.color_option_menu_items(index, terminal_colors),
+            self.icon_option_menu_items(index),
         ] {
             // Skip empty sections so we don't emit a trailing separator (e.g.
             // when a grouped tab hides the color picker).
@@ -874,6 +882,44 @@ impl TabData {
         menu_items
     }
 
+    /// maoTerminal: grid of emojis and custom icons, plus actions to add a custom icon, open the
+    /// icon library and reset the tab's icon.
+    fn icon_option_menu_items(&self, index: usize) -> Vec<MenuItem<WorkspaceAction>> {
+        let icons_dir = tab_icons_dir();
+        let emojis: Vec<TabIcon> = TAB_ICON_EMOJIS
+            .iter()
+            .map(|emoji| TabIcon::Emoji((*emoji).to_owned()))
+            .collect();
+        let custom: Vec<TabIcon> = list_custom_icons(&icons_dir)
+            .into_iter()
+            .map(TabIcon::File)
+            .collect();
+
+        let mut items = vec![tab_icon_grid_item(emojis, self.custom_icon.clone(), index)];
+        if !custom.is_empty() {
+            items.push(tab_icon_grid_item(custom, self.custom_icon.clone(), index));
+        }
+        items.push(MenuItem::Item(
+            MenuItemFields::new("Add custom icon… (32×32 PNG/ICO)")
+                .with_on_select_action(WorkspaceAction::AddCustomTabIcon { tab_index: index }),
+        ));
+        items.push(MenuItem::Item(
+            MenuItemFields::new("Open icons folder")
+                .with_on_select_action(WorkspaceAction::OpenFilePath { path: icons_dir }),
+        ));
+        if self.custom_icon.is_some() {
+            items.push(MenuItem::Item(
+                MenuItemFields::new("Reset tab icon").with_on_select_action(
+                    WorkspaceAction::SetTabIcon {
+                        tab_index: index,
+                        icon: None,
+                    },
+                ),
+            ));
+        }
+        items
+    }
+
     fn color_option_menu_items(
         &self,
         index: usize,
@@ -919,6 +965,83 @@ impl TabData {
                 .collect(),
         }]
     }
+}
+
+const TAB_ICON_GRID_COLUMNS: usize = 7;
+const TAB_ICON_CELL_SIZE: f32 = 28.;
+const TAB_ICON_EMOJI_FONT_SIZE: f32 = 16.;
+const TAB_ICON_IMAGE_SIZE: f32 = 16.;
+
+/// maoTerminal: a menu row with a grid of clickable tab icons. Clicking the selected icon clears
+/// it; clicking another one applies it to the tab.
+fn tab_icon_grid_item(
+    icons: Vec<TabIcon>,
+    current: Option<TabIcon>,
+    tab_index: usize,
+) -> MenuItem<WorkspaceAction> {
+    let mouse_states: Vec<MouseStateHandle> =
+        icons.iter().map(|_| MouseStateHandle::default()).collect();
+    MenuItem::Item(
+        MenuItemFields::new_with_custom_label(
+            Arc::new(move |_is_selected, _is_hovered, appearance, _app| {
+                let theme = appearance.theme();
+                let accent: ColorU = theme.accent().into();
+                let hover = coloru_with_opacity(theme.foreground().into_solid(), 12);
+                let mut grid = Flex::column().with_main_axis_size(MainAxisSize::Min);
+                for (row_icons, row_states) in icons
+                    .chunks(TAB_ICON_GRID_COLUMNS)
+                    .zip(mouse_states.chunks(TAB_ICON_GRID_COLUMNS))
+                {
+                    let mut row = Flex::row().with_main_axis_size(MainAxisSize::Min);
+                    for (icon, mouse_state) in row_icons.iter().zip(row_states) {
+                        let is_current = current.as_ref() == Some(icon);
+                        let Some(element) = render_tab_icon(
+                            icon,
+                            TAB_ICON_EMOJI_FONT_SIZE,
+                            TAB_ICON_IMAGE_SIZE,
+                            appearance,
+                        ) else {
+                            continue;
+                        };
+                        let next = (!is_current).then(|| icon.clone());
+                        let cell = Hoverable::new(mouse_state.clone(), move |state| {
+                            let mut container = Container::new(
+                                ConstrainedBox::new(element)
+                                    .with_width(TAB_ICON_CELL_SIZE)
+                                    .with_height(TAB_ICON_CELL_SIZE)
+                                    .finish(),
+                            )
+                            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(5.)));
+                            if is_current {
+                                container = container
+                                    .with_background_color(coloru_with_opacity(accent, 35))
+                                    .with_border(Border::all(1.).with_border_color(accent));
+                            } else if state.is_hovered() {
+                                container = container.with_background_color(hover);
+                            }
+                            container.finish()
+                        })
+                        .with_cursor(Cursor::PointingHand)
+                        .on_click(move |ctx, _, _| {
+                            ctx.dispatch_typed_action(WorkspaceAction::SetTabIcon {
+                                tab_index,
+                                icon: next.clone(),
+                            });
+                            ctx.dispatch_typed_action(MenuAction::Close(true));
+                        });
+                        row.add_child(cell.finish());
+                    }
+                    grid.add_child(row.finish());
+                }
+                Container::new(grid.finish())
+                    .with_horizontal_padding(8.)
+                    .finish()
+            }),
+            None,
+        )
+        .no_highlight_on_hover()
+        .with_no_interaction_on_hover(),
+    )
 }
 
 /// Identifies what a color-picker selection recolors: a single tab or a whole

@@ -1,4 +1,5 @@
 pub(crate) mod agent_cli_launch_modal;
+mod ascii_logo;
 pub(crate) mod auto_handoff_sleep_modal;
 mod build_plan_migration_modal;
 pub(crate) mod chatgpt_plan_modal;
@@ -21,7 +22,6 @@ mod tab_grouping;
 #[cfg(test)]
 #[path = "view_tests.rs"]
 pub(crate) mod tests;
-mod ascii_logo;
 mod vertical_tabs;
 #[cfg(target_family = "wasm")]
 mod wasm_view;
@@ -386,6 +386,7 @@ use crate::tab_configs::telemetry::{NewWorktreeConfigOpenSource, WorktreeBranchN
 use crate::tab_configs::{
     NewWorktreeModal, NewWorktreeModalEvent, TabConfigParamsModal, TabConfigParamsModalEvent,
 };
+use crate::tab_icons::TabIcon;
 use crate::terminal::alt_screen_reporting::AltScreenReporting;
 use crate::terminal::available_shells::AvailableShell;
 #[cfg(target_os = "windows")]
@@ -4140,6 +4141,7 @@ impl Workspace {
                         self.tabs[tab_index].default_directory_color =
                             saved_tab.default_directory_color;
                         self.tabs[tab_index].selected_color = saved_tab.selected_color;
+                        self.tabs[tab_index].custom_icon = saved_tab.custom_icon.clone();
                         // Only restore pinned state when the Pinned Tabs
                         // feature is enabled.
                         if FeatureFlag::PinnedTabs.is_enabled() {
@@ -5782,6 +5784,75 @@ impl Workspace {
             ctx
         );
         ctx.notify();
+    }
+
+    /// maoTerminal: sets the tab's icon, or clears it with `None`.
+    pub fn set_tab_icon(
+        &mut self,
+        index: usize,
+        icon: Option<TabIcon>,
+        ctx: &mut ViewContext<Self>,
+    ) {
+        let Some(tab) = self.tabs.get_mut(index) else {
+            log::warn!(
+                "Not setting tab icon: index was {index} but len is {}",
+                self.tabs.len()
+            );
+            return;
+        };
+        if tab.custom_icon != icon {
+            tab.custom_icon = icon;
+            ctx.notify();
+        }
+    }
+
+    /// maoTerminal: opens the file picker for a custom tab icon.
+    fn add_custom_tab_icon(&mut self, tab_index: usize, ctx: &mut ViewContext<Self>) {
+        let window_id = ctx.window_id();
+        let view_id = ctx.view_id();
+        ctx.open_file_picker(
+            move |result, ctx| match result {
+                Ok(paths) => {
+                    if let Some(path) = paths.into_iter().next() {
+                        ctx.dispatch_typed_action_for_view(
+                            window_id,
+                            view_id,
+                            &WorkspaceAction::ImportCustomTabIcon {
+                                tab_index,
+                                path: path.into(),
+                            },
+                        );
+                    }
+                }
+                Err(err) => log::warn!("Could not open the tab icon file picker: {err}"),
+            },
+            FilePickerConfiguration::new()
+                .set_allowed_file_types(vec![warpui::platform::FileType::Icon]),
+        );
+    }
+
+    /// maoTerminal: adds the chosen file to the icon library and applies it to the tab, or
+    /// explains why it was rejected.
+    fn import_custom_tab_icon(
+        &mut self,
+        tab_index: usize,
+        path: &Path,
+        ctx: &mut ViewContext<Self>,
+    ) {
+        let toast = match crate::tab_icons::import_custom_icon(
+            path,
+            &crate::user_config::tab_icons_dir(),
+        ) {
+            Ok(name) => {
+                let message = format!("{name} añadido a tus íconos y aplicado a la pestaña.");
+                self.set_tab_icon(tab_index, Some(TabIcon::File(name)), ctx);
+                DismissibleToast::success(message)
+            }
+            Err(err) => DismissibleToast::error(err.to_string()),
+        };
+        self.toast_stack.update(ctx, |toast_stack, ctx| {
+            toast_stack.add_ephemeral_toast(toast, ctx)
+        });
     }
 
     pub fn toggle_tab_color(
@@ -11955,6 +12026,10 @@ impl Workspace {
                     // enabled.
                     pinned: FeatureFlag::PinnedTabs.is_enabled()
                         && self.tabs.get(tab_index).is_some_and(|tab| tab.pinned),
+                    custom_icon: self
+                        .tabs
+                        .get(tab_index)
+                        .and_then(|tab| tab.custom_icon.clone()),
                 }
             })
             .filter(|tab| {
@@ -16947,6 +17022,8 @@ impl Workspace {
                                 {
                                     let selected = source_tab.selected_color;
                                     let default = source_tab.default_directory_color;
+                                    let icon = source_tab.custom_icon.clone();
+                                    self.tabs[self.active_tab_index].custom_icon = icon;
                                     self.tabs[self.active_tab_index].selected_color = selected;
                                     self.tabs[self.active_tab_index].default_directory_color =
                                         default;
@@ -24737,6 +24814,11 @@ impl TypedActionView for Workspace {
             SetA11yVerbosityLevel(verbosity) => self.set_a11y_verbosity(*verbosity, ctx),
             ToggleNotifications => self.toggle_notifications(ctx),
             ToggleTabColor { color, tab_index } => self.toggle_tab_color(*tab_index, *color, ctx),
+            SetTabIcon { tab_index, icon } => self.set_tab_icon(*tab_index, icon.clone(), ctx),
+            AddCustomTabIcon { tab_index } => self.add_custom_tab_icon(*tab_index, ctx),
+            ImportCustomTabIcon { tab_index, path } => {
+                self.import_custom_tab_icon(*tab_index, path, ctx)
+            }
             ToggleTabGroupColor { color, group_id } => {
                 self.toggle_tab_group_color(*group_id, *color, ctx)
             }

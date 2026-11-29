@@ -102,15 +102,17 @@ pub(super) fn render_ascii_logo(appearance: &Appearance) -> Box<dyn Element> {
             .finish()
     });
 
-    Container::new(Clipped::new(Align::new(Flex::column().with_children(lines).finish()).finish()).finish())
-        .with_uniform_padding(8.)
-        .with_uniform_margin(8.)
-        .with_background(internal_colors::fg_overlay_1(theme))
-        .with_border(
-            Border::all(1.).with_border_color(coloru_with_opacity(theme.accent().into_solid(), 35)),
-        )
-        .with_corner_radius(CornerRadius::with_all(Radius::Pixels(LOGO_BOX_RADIUS)))
-        .finish()
+    Container::new(
+        Clipped::new(Align::new(Flex::column().with_children(lines).finish()).finish()).finish(),
+    )
+    .with_uniform_padding(8.)
+    .with_uniform_margin(8.)
+    .with_background(internal_colors::fg_overlay_1(theme))
+    .with_border(
+        Border::all(1.).with_border_color(coloru_with_opacity(theme.accent().into_solid(), 35)),
+    )
+    .with_corner_radius(CornerRadius::with_all(Radius::Pixels(LOGO_BOX_RADIUS)))
+    .finish()
 }
 
 #[cfg(test)]
