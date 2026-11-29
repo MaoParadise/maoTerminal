@@ -53,7 +53,7 @@ impl TabIcon {
 }
 
 /// A file name that stays inside the library directory.
-fn is_valid_file_name(name: &str) -> bool {
+pub(crate) fn is_valid_file_name(name: &str) -> bool {
     !name.is_empty() && !name.contains(['/', '\\', ':']) && name != "." && name != ".."
 }
 
@@ -105,8 +105,19 @@ pub fn import_custom_icon(source: &Path, dir: &Path) -> Result<String, ImportIco
     };
     let bytes = std::fs::read(source).map_err(|err| unreadable(err.to_string()))?;
     let png = png_bytes_for_icon(&name, &bytes)?;
+    store_in_library(dir, source, "png", &png).map_err(|err| unreadable(err.to_string()))
+}
 
-    std::fs::create_dir_all(dir).map_err(|err| unreadable(err.to_string()))?;
+/// Writes `bytes` into the library `dir` as `<sanitized source stem>.<extension>`, adding `-2`,
+/// `-3`… when a different file already has that name. Returns the stored file name; if an
+/// identical file is already there, reuses it. Shared with the pane background library.
+pub(crate) fn store_in_library(
+    dir: &Path,
+    source: &Path,
+    extension: &str,
+    bytes: &[u8],
+) -> std::io::Result<String> {
+    std::fs::create_dir_all(dir)?;
     let stem = sanitize_stem(
         &source
             .file_stem()
@@ -115,16 +126,16 @@ pub fn import_custom_icon(source: &Path, dir: &Path) -> Result<String, ImportIco
     );
     for attempt in 1.. {
         let file_name = if attempt == 1 {
-            format!("{stem}.png")
+            format!("{stem}.{extension}")
         } else {
-            format!("{stem}-{attempt}.png")
+            format!("{stem}-{attempt}.{extension}")
         };
         let target = dir.join(&file_name);
         match std::fs::read(&target) {
-            Ok(existing) if existing == png => return Ok(file_name),
+            Ok(existing) if existing == bytes => return Ok(file_name),
             Ok(_) => continue,
             Err(_) => {
-                std::fs::write(&target, &png).map_err(|err| unreadable(err.to_string()))?;
+                std::fs::write(&target, bytes)?;
                 return Ok(file_name);
             }
         }

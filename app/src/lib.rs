@@ -95,6 +95,7 @@ mod undo_close;
 mod uri;
 mod user_config;
 mod action_bar;
+mod pane_backgrounds;
 mod tab_icons;
 pub mod util;
 mod view_components;

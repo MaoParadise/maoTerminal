@@ -25,6 +25,8 @@ pub enum FileType {
     Markdown,
     /// maoTerminal: custom tab icons.
     Icon,
+    /// maoTerminal: terminal pane backgrounds.
+    Background,
 }
 
 impl FileType {
@@ -35,6 +37,7 @@ impl FileType {
             FileType::Yaml => &["yaml", "yml"],
             FileType::Markdown => &["md", "markdown"],
             FileType::Icon => &["png", "ico"],
+            FileType::Background => &["png", "jpg", "jpeg", "gif", "webp"],
         }
     }
 
@@ -45,6 +48,7 @@ impl FileType {
             FileType::Yaml => "Yaml",
             FileType::Markdown => "Markdown",
             FileType::Icon => "Icon",
+            FileType::Background => "Background",
         }
     }
 }

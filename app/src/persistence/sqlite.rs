@@ -90,6 +90,7 @@ use crate::cloud_object::{CloudObject, ObjectIdType};
 use crate::code::editor_management::CodeSource;
 use crate::drive::OpenWarpDriveObjectSettings;
 use crate::notebooks::NotebookId;
+use crate::pane_backgrounds::PaneBackground;
 use crate::persistence::block_list::{
     get_all_restored_blocks, process_ai_queries_for_nld_history_match,
     process_ai_queries_for_uparrow_prompt, read_recent_ai_queries,
@@ -1272,6 +1273,10 @@ fn save_pane_state(
                 active_conversation_id: terminal_snapshot
                     .active_conversation_id
                     .map(|id| id.to_string()),
+                background: terminal_snapshot
+                    .background
+                    .as_ref()
+                    .map(PaneBackground::to_persisted),
             };
 
             diesel::insert_into(schema::terminal_panes::dsl::terminal_panes)
@@ -2253,6 +2258,10 @@ fn read_node(conn: &mut SqliteConnection, node: model::PaneNode) -> Result<PaneN
                         active_profile_id,
                         conversation_ids_to_restore,
                         active_conversation_id,
+                        background: terminal_pane
+                            .background
+                            .as_deref()
+                            .and_then(PaneBackground::from_persisted),
                     })
                 }
                 NOTEBOOK_PANE_KIND => {

@@ -224,6 +224,11 @@ pub fn tab_icons_dir() -> PathBuf {
     base_dir().join("maoterminal_iconos")
 }
 
+/// maoTerminal: directory with the user's terminal pane backgrounds.
+pub fn pane_backgrounds_dir() -> PathBuf {
+    base_dir().join("maoterminal_fondos")
+}
+
 /// Returns the path to the directory containing the user's tab configs.
 pub fn tab_configs_dir() -> PathBuf {
     base_dir().join("tab_configs")

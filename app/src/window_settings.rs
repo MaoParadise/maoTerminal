@@ -48,6 +48,16 @@ define_settings_group!(WindowSettings, settings: [
         toml_path: "appearance.window.override_opacity",
         description: "The opacity of the window background, from 1 to 100 percent.",
     },
+    default_pane_background: DefaultPaneBackground {
+        type: String,
+        default: String::new(),
+        supported_platforms: SupportedPlatforms::DESKTOP,
+        sync_to_cloud: SyncToCloud::Never,
+        surface: settings::SettingSurfaces::GUI,
+        private: false,
+        toml_path: "appearance.window.maoterminal_default_background",
+        description: "maoTerminal: default terminal pane background, as `<dim>|<file in maoterminal_fondos>`. Empty for none.",
+    },
     open_windows_at_custom_size: OpenWindowsAtCustomSize {
         type: bool,
         default: false,

@@ -29,6 +29,7 @@ use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::blocklist::agent_view::AgentViewEntryOrigin;
 use crate::ai::blocklist::codebase_index_speedbump_banner::CodebaseIndexSpeedbumpBannerAction;
 use crate::code_review::telemetry_event::CodeReviewPaneEntrypoint;
+use crate::pane_backgrounds::PaneBackgroundAction;
 use crate::server::ids::SyncId;
 use crate::server::telemetry::{AgentModeRewindEntrypoint, PaletteSource, ToggleBlockFilterSource};
 use crate::terminal::available_shells::AvailableShell;
@@ -177,6 +178,8 @@ pub enum TerminalAction {
     ScrollToBottomOfSelectedBlocks,
     ScrollToTopOfSelectedBlocks,
     ScrollToBottomOfOverhangingBlock(OverhangingBlock),
+    /// maoTerminal: a choice in the pane background section of the right-click menu.
+    PaneBackground(PaneBackgroundAction),
     /// A click on a maoTerminal action bar button, applied to this pane's input.
     ActionBarCommand {
         command: String,
@@ -497,6 +500,7 @@ impl fmt::Debug for TerminalAction {
             ScrollToBottomOfOverhangingBlock(overhanging_block) => {
                 write!(f, "ScrollToBottomOfOverhangingBlock {overhanging_block:?}")
             }
+            PaneBackground(action) => write!(f, "PaneBackground({action:?})"),
             ActionBarCommand { mode, .. } => write!(f, "ActionBarCommand {{ mode: {mode:?} }}"),
             BlockTextSelect(action) => write!(f, "BlockTextSelect({action:?})"),
             BlockSelect { action, .. } => write!(f, "BlockSelect({action:?})"),

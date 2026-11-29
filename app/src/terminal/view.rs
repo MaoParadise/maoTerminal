@@ -207,6 +207,7 @@ use super::warpify::WarpificationSource;
 use super::warpify::success_block::{WarpifySuccessBlock, WarpifySuccessBlockEvent};
 use super::warpify::trigger_state::{SshBlockState, WarpifyState};
 use super::{CLIAgent, GridType, cli_agent, should_right_click_paste};
+use crate::action_bar::{self, ActionMode};
 #[cfg(any(test, feature = "integration_tests"))]
 use crate::ai::agent::UserQueryMode;
 use crate::ai::agent::api::ServerConversationToken;
@@ -296,7 +297,6 @@ use crate::ai::predict::prompt_suggestions::{
 };
 use crate::ai_assistant::{ASK_AI_ASSISTANT_TEXT, AskAIType};
 use crate::antivirus::AntivirusInfo;
-use crate::action_bar::{self, ActionMode};
 use crate::appearance::{Appearance, AppearanceEvent};
 use crate::auth::auth_manager::AuthManager;
 use crate::auth::auth_state::AuthState;
@@ -341,6 +341,10 @@ use crate::env_vars::env_var_collection_block::{
 use crate::env_vars::{CloudEnvVarCollection, EnvVar, EnvVarExt};
 use crate::features::FeatureFlag;
 use crate::menu::{Event as MenuEvent, Menu, MenuItem, MenuItemFields};
+use crate::pane_backgrounds::{
+    self, PaneBackground, PaneBackgroundAction, default_pane_background, effective_background,
+    set_default_pane_background, with_pane_background,
+};
 use crate::pane_group::focus_state::PaneFocusHandle;
 use crate::pane_group::{
     CodeReviewPanelArg, PaneConfiguration, PaneEvent, PaneGroupAction, PaneHeaderAction,
@@ -549,6 +553,7 @@ use crate::util::truncation::truncate_from_end;
 use crate::view_components::action_button::{ActionButton, ButtonSize, KeystrokeSource};
 use crate::view_components::find::{Event as FindEvent, Find, FindDirection, FindWithinBlockState};
 use crate::view_components::{DismissibleToast, ToastFlavor};
+use crate::window_settings::WindowSettings;
 use crate::workflows::WorkflowSelectionSource;
 use crate::workflows::workflow::Workflow;
 use crate::workspace::sync_inputs::SyncedInputState;
@@ -2997,6 +3002,11 @@ pub struct TerminalView {
     /// State handle for the shimmering text animation in the remote server loading footer.
     /// Persisted across renders so the animation doesn't restart.
     remote_server_shimmer_handle: ShimmeringTextStateHandle,
+
+    /// maoTerminal: this pane's own background image (persisted with the session).
+    pane_background: Option<PaneBackground>,
+    /// maoTerminal: start time for animated (GIF/WebP) backgrounds.
+    pane_background_started_at: Instant,
 }
 
 /// Parameters stashed when a code review pane open is requested with
@@ -3721,6 +3731,11 @@ impl TerminalView {
             ctx.notify();
         });
 
+        // maoTerminal: redraw when the default pane background (or the opacity) changes.
+        ctx.subscribe_to_model(&WindowSettings::handle(ctx), move |_, _, _, ctx| {
+            ctx.notify();
+        });
+
         ctx.subscribe_to_model(&InputModeSettings::handle(ctx), |me, _, event, ctx| {
             if matches!(event, InputModeSettingsChangedEvent::InputModeState { .. }) {
                 let current_mode = *InputModeSettings::as_ref(ctx).input_mode.value();
@@ -4437,6 +4452,8 @@ impl TerminalView {
             focus_handle: None,
             sessions,
             remote_server_shimmer_handle: ShimmeringTextStateHandle::new(),
+            pane_background: None,
+            pane_background_started_at: Instant::now(),
             active_block_metadata: None,
             canonical_session_pwd_cache: RefCell::new(None),
             block_text_selection_start_position: None,
@@ -17286,6 +17303,136 @@ impl TerminalView {
         });
     }
 
+    /// maoTerminal: this pane's own background, if any.
+    pub fn pane_background(&self) -> Option<&PaneBackground> {
+        self.pane_background.as_ref()
+    }
+
+    /// maoTerminal: sets or clears this pane's own background. Does not save the session; the
+    /// menu actions do that.
+    pub fn set_pane_background(
+        &mut self,
+        background: Option<PaneBackground>,
+        ctx: &mut ViewContext<Self>,
+    ) {
+        if self.pane_background != background {
+            self.pane_background = background;
+            self.pane_background_started_at = Instant::now();
+            ctx.notify();
+        }
+    }
+
+    /// maoTerminal: changes the background this pane shows: its own one or, if it has none, the
+    /// default one. Returns true when the pane's own background changed (and the session must be
+    /// saved).
+    fn update_shown_background(
+        &mut self,
+        change: impl FnOnce(&mut PaneBackground),
+        ctx: &mut ViewContext<Self>,
+    ) -> bool {
+        if let Some(mut background) = self.pane_background.clone() {
+            change(&mut background);
+            self.set_pane_background(Some(background), ctx);
+            true
+        } else {
+            if let Some(mut default) = default_pane_background(ctx) {
+                change(&mut default);
+                set_default_pane_background(Some(default), ctx);
+            }
+            false
+        }
+    }
+
+    fn handle_pane_background_action(
+        &mut self,
+        action: &PaneBackgroundAction,
+        ctx: &mut ViewContext<Self>,
+    ) {
+        match action {
+            PaneBackgroundAction::Set(file) => {
+                let background = file
+                    .clone()
+                    .map(|file| PaneBackground::with_file(self.pane_background.as_ref(), file));
+                self.set_pane_background(background, ctx);
+            }
+            PaneBackgroundAction::SetDim(dim) => {
+                let dim = *dim;
+                if !self.update_shown_background(|bg| bg.dim = dim, ctx) {
+                    return;
+                }
+            }
+            PaneBackgroundAction::SetFit(fit) => {
+                let fit = *fit;
+                if !self.update_shown_background(|bg| bg.fit = fit, ctx) {
+                    return;
+                }
+            }
+            PaneBackgroundAction::Add => {
+                let window_id = ctx.window_id();
+                let view_id = ctx.view_id();
+                ctx.open_file_picker(
+                    move |result, ctx| match result {
+                        Ok(paths) => {
+                            if let Some(path) = paths.into_iter().next() {
+                                ctx.dispatch_typed_action_for_view(
+                                    window_id,
+                                    view_id,
+                                    &TerminalAction::PaneBackground(PaneBackgroundAction::Import(
+                                        path.into(),
+                                    )),
+                                );
+                            }
+                        }
+                        Err(err) => {
+                            log::warn!("Could not open the pane background file picker: {err}")
+                        }
+                    },
+                    warpui::platform::FilePickerConfiguration::new()
+                        .set_allowed_file_types(vec![warpui::platform::FileType::Background]),
+                );
+                return;
+            }
+            PaneBackgroundAction::Import(path) => {
+                match pane_backgrounds::import_background(
+                    path,
+                    &crate::user_config::pane_backgrounds_dir(),
+                ) {
+                    Ok(file) => {
+                        let message = format!("{file} añadido a tus fondos y aplicado al panel.");
+                        let background =
+                            PaneBackground::with_file(self.pane_background.as_ref(), file);
+                        self.set_pane_background(Some(background), ctx);
+                        self.show_persistent_toast(message, ToastFlavor::Success, ctx);
+                    }
+                    Err(err) => {
+                        self.show_error_toast(err.to_string(), ctx);
+                        return;
+                    }
+                }
+            }
+            PaneBackgroundAction::UseAsDefault => {
+                if let Some(background) = self.pane_background.clone() {
+                    set_default_pane_background(Some(background), ctx);
+                }
+                return;
+            }
+            PaneBackgroundAction::RemoveDefault => {
+                set_default_pane_background(None, ctx);
+                return;
+            }
+            PaneBackgroundAction::OpenFolder => {
+                let dir = crate::user_config::pane_backgrounds_dir();
+                if let Err(err) = std::fs::create_dir_all(&dir) {
+                    log::warn!("Could not create the pane background directory {dir:?}: {err}");
+                }
+                ctx.open_file_path(&dir);
+                return;
+            }
+        }
+        // The pane's own background changed: save the session so it survives a restart.
+        ctx.dispatch_global_action("workspace:save_app", ());
+    }
+
     /// Adds persistent toast to toast stack.
     pub fn show_persistent_toast(
         &mut self,
@@ -18342,6 +18489,13 @@ impl TerminalView {
                     .into_item(),
             );
         }
+
+        // maoTerminal: pane background section.
+        items.push(MenuItem::Separator);
+        items.extend(pane_backgrounds::menu_items(
+            self.pane_background.as_ref(),
+            default_pane_background(ctx).as_ref(),
+        ));
 
         items
     }
@@ -27600,6 +27754,10 @@ impl TypedActionView for TerminalView {
                 "Scrolled to bottom of bottommost visible block".to_string(),
                 WarpA11yRole::TextRole,
             )),
+            PaneBackground(_) => Custom(AccessibilityContent::new_without_help(
+                "Pane background updated".to_string(),
+                WarpA11yRole::TextRole,
+            )),
             ActionBarCommand { command, .. } => Custom(AccessibilityContent::new_without_help(
                 format!("Action bar: {command}"),
                 WarpA11yRole::TextRole,
@@ -27883,6 +28041,7 @@ impl TypedActionView for TerminalView {
             ScrollToBottomOfOverhangingBlock(overhanging_block) => {
                 self.scroll_to_bottom_of_overhanging_block(overhanging_block, ctx)
             }
+            PaneBackground(action) => self.handle_pane_background_action(action, ctx),
             ActionBarCommand { command, mode } => {
                 self.input.update(ctx, |input, ctx| {
                     input.replace_buffer_content(command, ctx);
@@ -29541,13 +29700,21 @@ impl View for TerminalView {
             );
         }
 
+        // maoTerminal: draw the pane background (own or default) behind the content.
+        let default_background = default_pane_background(app);
+        let content = with_pane_background(
+            stack.finish(),
+            effective_background(self.pane_background.as_ref(), default_background.as_ref()),
+            self.pane_background_started_at,
+            app,
+        );
         let element = if !did_wrap_terminal_size {
             wrap_in_terminal_size_element(
                 &self.resize_tx,
-                SavePosition::new(stack.finish(), &self.terminal_position_id()).finish(),
+                SavePosition::new(content, &self.terminal_position_id()).finish(),
             )
         } else {
-            SavePosition::new(stack.finish(), &self.terminal_position_id()).finish()
+            SavePosition::new(content, &self.terminal_position_id()).finish()
         };
 
         let final_element = if self.is_file_drop_target && FeatureFlag::SshDragAndDrop.is_enabled()

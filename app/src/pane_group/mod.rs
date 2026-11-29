@@ -1711,6 +1711,11 @@ impl PaneGroup {
                 );
 
                 let terminal_view_id = terminal_view.id();
+                if let Some(background) = terminal_snapshot.background.clone() {
+                    terminal_view.update(ctx, |view, ctx| {
+                        view.set_pane_background(Some(background), ctx);
+                    });
+                }
 
                 let pane_data = TerminalPane::new(
                     uuid.0,
@@ -2187,6 +2192,7 @@ impl PaneGroup {
                             active_profile_id: None,
                             conversation_ids_to_restore: Vec::new(),
                             active_conversation_id: None,
+                            background: None,
                         })
                     }
                 };
