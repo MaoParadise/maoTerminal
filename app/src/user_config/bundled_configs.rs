@@ -12,10 +12,6 @@ struct BundledFile {
 
 const TAB_CONFIGS: &[BundledFile] = &[
     BundledFile {
-        file_name: "maoterminal_java_spring.toml",
-        contents: include_str!("../../resources/maoterminal/tab_configs/java_spring.toml"),
-    },
-    BundledFile {
         file_name: "maoterminal_daz_ffmpeg.toml",
         contents: include_str!("../../resources/maoterminal/tab_configs/daz_ffmpeg.toml"),
     },

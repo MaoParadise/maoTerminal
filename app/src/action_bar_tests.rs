@@ -47,7 +47,6 @@ fn bundled_groups_have_directory_icons() {
             .find(|group| group.name == name)
             .and_then(|group| group.icon.as_deref())
     };
-    assert_eq!(icon_of("Java"), Some("☕"));
     assert_eq!(icon_of("DAZ"), Some("🎬"));
     assert_eq!(icon_of("Siempre"), None);
 }

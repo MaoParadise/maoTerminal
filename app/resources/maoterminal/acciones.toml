@@ -10,33 +10,6 @@
 # sesiones dentro de "carpeta".
 
 [[grupos]]
-nombre = "Java"
-carpeta = 'F:\PROYECTOS\mi-proyecto-java'
-icono = "☕"
-
-[[grupos.botones]]
-etiqueta = "▶ Run"
-comando = "mvn spring-boot:run"
-principal = true
-
-[[grupos.botones]]
-etiqueta = "🔨 Build"
-comando = "mvn clean install -DskipTests"
-
-[[grupos.botones]]
-etiqueta = "🧪 Test"
-comando = "mvn test"
-
-[[grupos.botones]]
-etiqueta = "⎇ Status"
-comando = "git status -sb"
-
-[[grupos.botones]]
-etiqueta = "⬇ Pull…"
-comando = "git pull"
-modo = "insertar"
-
-[[grupos]]
 nombre = "DAZ"
 carpeta = 'F:\RENDERORIGINALES'
 icono = "🎬"
